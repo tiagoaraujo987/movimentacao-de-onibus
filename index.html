@@ -1,1 +1,145 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Movimentação de Ônibus</title>
+    <script src="motoristas.js"></script>
+    <style>
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body {
+            background-color: #121212; color: #e0e0e0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            margin: 0; padding: 20px;
+            display: flex; flex-direction: column; align-items: center;
+        }
+        .container { width: 100%; max-width: 400px; }
+        h2 { color: #00e676; text-align: center; margin-bottom: 20px; text-transform: uppercase; }
+        .form-group { display: flex; flex-direction: column; margin-bottom: 15px; width: 100%; }
+        label { font-size: 14px; margin-bottom: 4px; color: #b0b0b0; font-weight: bold; }
+        .time-row { display: flex; gap: 5px; }
+        select, input {
+            background-color: #1e1e1e; border: 1px solid #333; color: white;
+            padding: 12px; border-radius: 8px; font-size: 16px; outline: none; width: 100%;
+        }
+        input.required-empty { border-color: #ff5252 !important; }
+        #preview-container { display: none; margin: 15px 0; }
+        .preview-box {
+            background-color: #1a1a1a; border-left: 4px solid #00e676;
+            padding: 15px; border-radius: 4px; font-size: 14px; white-space: pre-wrap; color: #aaa;
+        }
+        .btn-copy {
+            background-color: #00e676; color: #000; border: none; padding: 16px;
+            border-radius: 8px; font-weight: bold; font-size: 16px; width: 100%; margin-bottom: 10px;
+        }
+        .btn-clear { background-color: #262626; color: #888; border: none; padding: 10px; border-radius: 8px; width: 100%; }
+        
+        /* O SEU AVISO VERDE ORIGINAL */
+        .status-msg { text-align: center; font-size: 12px; margin-top: 10px; color: #00e676; visibility: hidden; }
+        
+        .footer-sig { margin-top: 40px; font-size: 10px; color: #444; text-align: center; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h2>MOVIMENTAÇÃO DE ÔNIBUS</h2>
+    <div class="form-group">
+        <label>Linha / Rota</label>
+        <select id="embarque" onchange="validarVisibilidade()">
+            <option value="ZONA SUL">ZONA SUL</option>
+            <option value="ZONA NORTE">ZONA NORTE</option>
+            <option value="STA CRUZ">STA CRUZ</option>
+            <option value="ITAGUAI">ITAGUAI</option>
+            <option value="BARRA DA TIJUCA">BARRA DA TIJUCA</option>
+            <option value="RECREIO">RECREIO</option>
+            <option value="ALCANTARA">ALCANTARA</option>
+            <option value="DUQUE DE CAXIAS">DUQUE DE CAXIAS</option>
+            <option value="RODOVIARIA">RODOVIARIA</option>
+            <option value="ABASTECIMENTO">ABASTECIMENTO</option>
+        </select>
+    </div>
+    <div class="form-group">
+        <label>Horário (Hora : Min)</label>
+        <div class="time-row">
+            <select id="hora" onchange="validarVisibilidade()"></select>
+            <select id="minuto" onchange="validarVisibilidade()"></select>
+        </div>
+    </div>
+    <div class="form-group">
+        <label>Número do Ônibus</label>
+        <input type="text" id="van" placeholder="Ex: 8050" oninput="validarVisibilidade()">
+    </div>
+    <div class="form-group">
+        <label>Matrícula do Motorista</label>
+        <input type="number" id="matricula" placeholder="Digite a matrícula" oninput="buscarMotorista()">
+    </div>
+    <div class="form-group">
+        <label>Nome do Motorista</label>
+        <input type="text" id="nome" readonly style="background-color: #121212; color: #00e676;" placeholder="Nome automático">
+    </div>
+    <div id="preview-container">
+        <div id="preview" class="preview-box"></div>
+    </div>
+    <button class="btn-copy" id="btnCopiar" onclick="copiarRelatorio()">COPIAR INFORMAÇÃO</button>
+    <button class="btn-clear" onclick="window.location.reload()">LIMPAR</button>
+    
+    <p id="status" class="status-msg">Copiado com sucesso! ✅</p>
+
+    <div class="footer-sig">By Tiago C Araujo -- Mat 3240 -- Bel-tour</div>
+</div>
+<script>
+    const sH = document.getElementById('hora');
+    const sM = document.getElementById('minuto');
+    for(let i=0; i<24; i++) { let h = i<10?'0'+i:i; sH.options[sH.options.length] = new Option(h, h); }
+    for(let i=0; i<60; i++) { let m = i<10?'0'+i:i; sM.options[sM.options.length] = new Option(m, m); }
+
+    function buscarMotorista() {
+        const mat = document.getElementById('matricula').value;
+        const nomeInput = document.getElementById('nome');
+        if (typeof bancoMotoristas !== 'undefined' && bancoMotoristas[mat]) {
+            nomeInput.value = bancoMotoristas[mat];
+            nomeInput.classList.remove('required-empty');
+        } else {
+            nomeInput.value = mat ? "MOTORISTA NÃO ENCONTRADO" : "";
+            if (mat) nomeInput.classList.add('required-empty');
+        }
+        validarVisibilidade();
+    }
+
+    function validarVisibilidade() {
+        const v = document.getElementById('van').value;
+        const mat = document.getElementById('matricula').value;
+        document.getElementById('preview-container').style.display = (v || mat) ? 'block' : 'none';
+        document.getElementById('preview').innerText = gerarTexto();
+    }
+
+    function gerarTexto() {
+        const emb = document.getElementById('embarque').value;
+        const h = document.getElementById('hora').value;
+        const mi = document.getElementById('minuto').value;
+        const v = document.getElementById('van').value || "---";
+        const n = document.getElementById('nome').value || "NÃO INFORMADO";
+        const m = document.getElementById('matricula').value || "---";
+        return `*RELATÓRIO DE ÔNIBUS*\n📍 *Rota:* ${emb}\n⏰ *Hora:* ${h}:${mi}\n🚌 *Ônibus:* ${v}\n👤 *Motorista:* ${n}\n🆔 *Mat:* ${m}`;
+    }
+
+    function copiarRelatorio() {
+        const texto = gerarTexto();
+        const dummy = document.createElement("textarea");
+        document.body.appendChild(dummy);
+        dummy.value = texto;
+        dummy.select();
+        document.execCommand("copy");
+        document.body.removeChild(dummy);
+        
+        // MOSTRA O SEU AVISO VERDE
+        const status = document.getElementById('status');
+        status.style.visibility = 'visible';
+        setTimeout(() => { status.style.visibility = 'hidden'; }, 2000);
+    }
+</script>
+</body>
+</html>
 
